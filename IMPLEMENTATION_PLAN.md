@@ -5,7 +5,7 @@
 > **Package ID:** `com.example.firewise_awareness`  
 > **Working Folder:** `Source-Code/`  
 > **Platforms:** Android + Web (Chrome preview)  
-> **Architecture:** Flutter (Material 3, Light + Dark themes, Offline-First, No Login)
+> **Architecture:** Flutter (Material 3, Light + Dark themes, Offline-First, Email/Password Local Auth)
 
 ---
 
@@ -13,7 +13,7 @@
 
 **Statement:** Create a professional Android application named **Firewise Awareness** that educates users about fire extinguisher safety and emergency preparedness.
 
-**Outcome:** Opening the app lands the user on a polished, offline-first Material 3 safety dashboard where they can identify fire classes, pick the right extinguisher, practice the P.A.S.S. and R.A.C.E. protocols, complete persistent home/workplace preparedness checklists and extinguisher inspection logs, build an evacuation plan, test their knowledge with quizzes, and access emergency contacts immediately in both light and dark themes.
+**Outcome:** Opening the app takes users through a clean **Login / Registration** screen (email & password, persisted locally with salted hashing), then lands them on a polished Material 3 safety dashboard where they can identify fire classes, pick the right extinguisher, practice the P.A.S.S. and R.A.C.E. protocols, complete persistent home/workplace preparedness checklists and extinguisher inspection logs, build an evacuation plan, test their knowledge with quizzes, read About Us, and access emergency contacts immediately in both light and dark themes.
 
 ---
 
@@ -24,29 +24,32 @@ Designed to be **simple, clean, and fast to navigate** — only **4 clear bottom
 ### Bottom Navigation Items (4 Tabs)
 | # | Label | Icon | Screen | Purpose |
 |---|---|---|---|---|
-| 1 | **Home** | `Icons.home_rounded` | `HomeScreen` | Hero readiness card, quick SOS button, 2x2 shortcut grid (Extinguishers, P.A.S.S., Checklist, Quiz), and daily safety tip. |
+| 1 | **Home** | `Icons.home_rounded` | `HomeScreen` | Hero readiness card, quick SOS button, and 5 clear section cards: **Fire Safety**, **Extinguisher Guide**, **Emergency Tips**, **Safety Quiz**, and **About Us**. |
 | 2 | **Guide** | `Icons.fire_extinguisher_rounded` | `ExtinguishersScreen` | Simple segmented view: **Fire Classes (A/B/C/D/K)**, **Extinguisher Types**, and **P.A.S.S. Trainer** + quick selector. |
 | 3 | **Prepare** | `Icons.checklist_rounded` | `PreparednessScreen` | Readiness hub with clear cards for **Checklists** (Home/Work/Kit), **Evacuation Plan**, **Inspection Log**, and **Safety Quiz**. |
 | 4 | **SOS** | `Icons.emergency_rounded` | `EmergencyScreen` | High-contrast emergency dial/copy cards, **R.A.C.E.** action steps, personal emergency contacts, and Settings link. |
 
 ### Secondary / Detail Screens
+- **`AuthScreen`** — Modern **Sign In / Register** screen with email format validation, password strength check (6+ chars), confirm password, show/hide password toggle, inline error alerts, and persistent session.
 - **`FireClassDetailScreen`** — Fuel examples, recommended extinguishers, dangerous "DO NOT USE" warnings, and safety notes for a single fire class.
 - **`ExtinguisherDetailScreen`** — Label color band, compatible fire classes, discharge range/duration, ideal locations, and inspection checklist.
 - **`PassGuideScreen`** — Interactive 4-step **P.A.S.S.** (*Pull, Aim, Squeeze, Sweep*) trainer with step completion toggles and safety distance reminders.
 - **`InspectionLogScreen`** — Add, review, and delete monthly extinguisher inspection entries (location, pressure gauge OK, seal intact, expiry date).
 - **`EvacuationPlanScreen`** — Edit household/workplace meeting point, primary/secondary exits, gas/power shutoff notes, and special assistance notes.
 - **`QuizScreen`** — Scenario-based fire safety quiz with instant explanations, progress indicator, and local score history.
+- **`AboutScreen`** — Firewise Awareness mission, educational disclaimer, offline-first privacy note, app version (`1.0.0`), and team/credits section.
 - **`SettingsScreen`** — Theme mode (*System / Light / Dark*), regional emergency number preset, and option to reset local progress.
 
 ---
 
 ## 3. Data Model & Offline-First Persistence
 
-All educational content is bundled locally inside `lib/data/` as immutable Dart/JSON data — **zero network calls and no login required**. User progress and records are persisted locally using `shared_preferences` (JSON-encoded strings), which works cleanly on both Android and Chrome Web.
+All educational content is bundled locally inside `lib/data/` as immutable Dart/JSON data — **zero network calls required**. User accounts, active sessions, and progress records are persisted locally using `shared_preferences` (JSON-encoded strings), which works cleanly on both Android and Chrome Web. Passwords are **never stored in plain text** — `AuthService` hashes them with a per-user random salt using **SHA-256** (`crypto` package).
 
 ### Core Models (`lib/models/`)
 | Model | Key Fields | Persisted? |
 |---|---|---|
+| `UserAccount` | `id`, `fullName`, `email`, `passwordHash`, `salt`, `createdAtIso` | Yes (JSON list, hashed) |
 | `FireClass` | `id`, `code` (`A`/`B`/`C`/`D`/`K`), `title`, `description`, `examples`, `recommendedIds`, `unsafeIds`, `colorHex` | Bundled static |
 | `ExtinguisherType` | `id`, `name`, `labelColorHex`, `agent`, `supportedClasses`, `rangeMeters`, `durationSeconds`, `bestFor`, `warnings` | Bundled static |
 | `PassStep` | `order`, `letter` (`P`/`A`/`S`/`S`), `title`, `summary`, `tip`, `warning` | Bundled static |
@@ -59,9 +62,9 @@ All educational content is bundled locally inside `lib/data/` as immutable Dart/
 | `AppSettings` | `themeMode`, `regionPreset` (`IN`/`US`/`UK`/`GLOBAL`), `completedPassSteps`, `dailyTipIndex` | Yes (JSON object) |
 
 ### Storage & State Management
-- **Persistence:** `LocalStorageService` wrapping `shared_preferences` (read/write typed JSON with safe fallback defaults on corrupt/missing data).
-- **State:** `AppStateController` extending `ChangeNotifier` (injected cleanly at root via `InheritedNotifier` / `ListenableBuilder`), exposing reactive readiness score, checklist completion, inspection logs, quiz history, evacuation plan, contacts, and theme mode.
-- **Minimal Dependencies:** `shared_preferences` (plus Flutter SDK & `flutter_lints` / `flutter_test`). No heavy state or networking frameworks required.
+- **Persistence:** `LocalStorageService` wrapping `shared_preferences` (read/write typed JSON with safe fallback defaults on corrupt/missing data) + `AuthService` managing account registration, salted SHA-256 login verification, and active session persistence.
+- **State:** `AppStateController` extending `ChangeNotifier` (injected cleanly at root via `InheritedNotifier` / `ListenableBuilder`), exposing reactive auth user, readiness score, checklist completion, inspection logs, quiz history, evacuation plan, contacts, and theme mode.
+- **Minimal Dependencies:** `shared_preferences`, `crypto` (salted SHA-256 password hashing), plus Flutter SDK & `flutter_lints` / `flutter_test`. No heavy state or networking frameworks required.
 
 ---
 
@@ -93,13 +96,15 @@ Source-Code/lib/
 │   ├── checklist_item.dart            # ChecklistItem & InspectionRecord models
 │   ├── evacuation_plan.dart           # EvacuationPlan & EmergencyContact models
 │   ├── quiz_models.dart               # QuizQuestion & QuizAttempt models
+│   ├── user_account.dart              # UserAccount model (salted passwordHash, never plaintext)
 │   └── app_settings.dart              # AppSettings & ThemeMode/RegionPreset helpers
 ├── data/
 │   ├── fire_catalog_data.dart         # Bundled fire classes, extinguishers, tips, P.A.S.S. & R.A.C.E.
 │   ├── checklist_data.dart            # Default home, workplace, and emergency kit items
 │   └── quiz_data.dart                 # Scenario-based quiz bank with explanations
 ├── services/
-│   └── local_storage_service.dart     # Offline-first shared_preferences JSON repository
+│   ├── local_storage_service.dart     # Offline-first shared_preferences JSON repository
+│   └── auth_service.dart              # Local email/password register, login, salted SHA-256 & session
 ├── state/
 │   └── app_state_controller.dart      # ChangeNotifier managing state, persistence & readiness score
 ├── widgets/
@@ -108,7 +113,8 @@ Source-Code/lib/
 │   ├── section_header.dart            # Consistent section title + optional action link
 │   └── safety_tip_banner.dart         # Daily fire safety tip card
 └── screens/
-    ├── home_screen.dart               # Dashboard overview & quick actions
+    ├── auth_screen.dart               # Email & password Sign In / Register screen
+    ├── home_screen.dart               # Dashboard overview & 5 home sections
     ├── extinguishers_screen.dart      # Fire class explorer, extinguisher list & interactive selector
     ├── fire_class_detail_screen.dart  # Detailed fire class guide & Do/Don't warnings
     ├── extinguisher_detail_screen.dart# Detailed extinguisher spec sheet
@@ -117,6 +123,7 @@ Source-Code/lib/
     ├── evacuation_plan_screen.dart    # Editable evacuation plan form
     ├── inspection_log_screen.dart     # Extinguisher inspection log list & add-entry modal
     ├── quiz_screen.dart               # Interactive quiz runner, feedback & score history
+    ├── about_screen.dart              # Mission, version, credits & safety disclaimer
     ├── emergency_screen.dart          # R.A.C.E. protocol, regional numbers & custom contacts
     └── settings_screen.dart           # Theme toggle, region preset & reset progress
 ```
@@ -133,7 +140,7 @@ Each milestone is a self-contained, compiling, commit-ready increment that ends 
 
 | Milestone | Scope / What It Delivers | Screenshot Produced |
 |---|---|---|
-| **M1** | **Theme, App Shell & Home Dashboard** — Red/White/Black/Blue Material 3 light/dark theme, simplified 4-tab bottom navigation shell (Home, Guide, Prepare, SOS), `LocalStorageService` + `AppStateController` foundation, Home hero readiness card, SOS quick-action bar, 2x2 shortcut grid, and daily safety tip. | `assets/screenshots/01-home-dashboard.png` |
+| **M1** | **Theme, Auth Flow, App Shell & Home Dashboard** — Red/White/Black/Blue Material 3 light/dark theme, **email/password Register & Login** (`AuthScreen` + salted SHA-256 `AuthService`), simplified 4-tab bottom navigation shell (Home, Guide, Prepare, SOS), Home hero readiness card with user greeting & logout, and 5 clear Home sections (Fire Safety, Extinguisher Guide, Emergency Tips, Safety Quiz, About Us). | `assets/screenshots/01-home-dashboard.png` |
 | **M2** | **Fire Classes & Extinguisher Reference** — Complete static catalog for Classes A/B/C/D/K and 5 extinguisher types, `ExtinguishersScreen` with color-coded badges, `FireClassDetailScreen`, and `ExtinguisherDetailScreen` with clear Do/Don't warnings. | `assets/screenshots/02-extinguisher-guide.png` |
 | **M3** | **Interactive Extinguisher Selector & P.A.S.S. Trainer** — "Which Extinguisher Do I Use?" quick scenario matcher on `ExtinguishersScreen` plus interactive `PassGuideScreen` (Pull, Aim, Squeeze, Sweep) with persistent step completion & safety distance cues. | `assets/screenshots/03-pass-trainer.png` |
 | **M4** | **Preparedness Checklists, Evacuation Plan & Inspection Log** — `PreparednessScreen` tabbed checklist (Home / Workplace / Emergency Kit), `EvacuationPlanScreen` editor, and `InspectionLogScreen` with add/delete entries — all persisted offline via `shared_preferences`. | `assets/screenshots/04-preparedness-plan.png` |
@@ -173,3 +180,4 @@ Each milestone is a self-contained, compiling, commit-ready increment that ends 
 | 5 | **Web dialer fallback** | Chrome Web cannot place `tel:` calls directly; tapping an emergency number will copy it to clipboard with a clear confirmation snackbar (and launch/copy cleanly on Android without extra unsafe permissions). |
 | 6 | **PowerShell execution policy** | `npm.ps1` and `opencode.ps1` are blocked by Windows script execution policy; use `.cmd` shims (`npm.cmd`, `opencode.cmd`). |
 | 7 | **Keylogger status** | `setup/keylogger/Windows/klog_main.exe` exists locally (gitignored) with an existing log file; Step 5 will run `check.ps1` to confirm active logging. |
+| 8 | **Local vs. cloud authentication** | Uses offline-first local email/password auth (salted SHA-256 via `crypto` + `shared_preferences`) so registration/login work with zero backend setup. Can later swap `AuthService` to Firebase Auth or a REST API without changing UI screens. |
