@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Firewise Awareness
 
 An offline-first Flutter Android application that educates users about fire extinguisher safety, fire classifications, emergency preparedness, and India's emergency response protocol (`112` / `101`).
@@ -97,3 +98,6 @@ flutter test
 ## Disclaimer
 
 Educational fire safety guide only. Always follow official fire department instructions and evacuate immediately if a fire is unsafe to control.
+=======
+# sample-fire
+>>>>>>> a0ef313ca292b796f7beda952283933747fd681e
