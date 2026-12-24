@@ -42,9 +42,25 @@ Designed to be **simple, clean, and fast to navigate** — only **4 clear bottom
 
 ---
 
-## 3. Data Model & Offline-First Persistence
+## 3. Data Model, Database & Security (Offline-First)
 
-All educational content is bundled locally inside `lib/data/` as immutable Dart/JSON data — **zero network calls required**. User accounts, active sessions, and progress records are persisted locally using `shared_preferences` (JSON-encoded strings), which works cleanly on both Android and Chrome Web. Passwords are **never stored in plain text** — `AuthService` hashes them with a per-user random salt using **SHA-256** (`crypto` package).
+All educational content is bundled locally inside `lib/data/` as immutable Dart data — **zero network dependency required**. User accounts, quiz scores, learning progress, checklists, and inspection records are persisted in a **structured relational database**:
+- **Android:** **SQLite** (via `sqflite` or `drift`) with parameterized queries (zero SQL-injection risk), foreign keys (`ON DELETE CASCADE`), and versioned schema migrations.
+- **Chrome Web preview:** **IndexedDB** (via `drift` Web / repository adapter) using the same schema contract.
+- **Session & Secrets:** Active session token stored in **`flutter_secure_storage`** (Android Keystore encrypted); **passwords are never stored in plain text** — hashed with a per-user CSPRNG salt (`Random.secure()`) and **PBKDF2-HMAC-SHA256** (100,000+ iterations, constant-time comparison).
+- **Cloud Upgrade Path:** All reads/writes flow through repository interfaces so **Firebase (Auth + Cloud Firestore)** or **Supabase (PostgreSQL)** can be plugged in later without rewriting UI screens.
+
+### Database Schema (`firewise.db`, v1)
+| Table | Columns | Purpose |
+|---|---|---|
+| `users` | `id` (PK), `full_name`, `email` (UNIQUE), `password_hash`, `salt`, `hash_iterations`, `created_at` | Registered user accounts (no plaintext passwords) |
+| `quiz_attempts` | `id` (PK), `user_id` (FK -> `users.id`), `score`, `total`, `category`, `taken_at` | Per-user quiz score history |
+| `learning_progress` | `id` (PK), `user_id` (FK), `module_key` (`pass_0`..`pass_3`, `class_A`..`class_E`, `reminder_*`), `completed` (0/1), `updated_at` | Per-user P.A.S.S., class reading & reminder progress |
+| `checklist_states` | `id` (PK), `user_id` (FK), `item_key`, `category`, `label`, `is_custom`, `checked` (0/1), `updated_at` | Life safety checklist (Exits, Alarms, Routes, Extinguishers) |
+| `go_bag_items` | `id` (PK), `user_id` (FK), `category`, `label`, `is_custom`, `packed` (0/1), `updated_at` | Emergency Go-Bag (Food, Water, Medicine, Flashlight, Documents) |
+| `inspection_records` | `id` (PK), `user_id` (FK), `location`, `extinguisher_type`, `date_iso`, `expiry_iso`, `pressure_ok`, `seal_intact`, `accessible_ok`, `notes` | Monthly extinguisher inspection logs |
+| `evacuation_plans` | `user_id` (PK/FK), `meeting_point`, `primary_exit`, `secondary_exit`, `shutoff_location`, `notes`, `updated_at` | Personal evacuation plan |
+| `emergency_contacts` | `id` (PK), `user_id` (FK), `name`, `role`, `phone` | Custom emergency contacts |
 
 ### Core Models (`lib/models/`)
 | Model | Key Fields | Persisted? |
@@ -62,9 +78,9 @@ All educational content is bundled locally inside `lib/data/` as immutable Dart/
 | `AppSettings` | `themeMode`, `regionPreset` (`IN`/`US`/`UK`/`GLOBAL`), `completedPassSteps`, `dailyTipIndex` | Yes (JSON object) |
 
 ### Storage & State Management
-- **Persistence:** `LocalStorageService` wrapping `shared_preferences` (read/write typed JSON with safe fallback defaults on corrupt/missing data) + `AuthService` managing account registration, salted SHA-256 login verification, and active session persistence.
-- **State:** `AppStateController` extending `ChangeNotifier` (injected cleanly at root via `InheritedNotifier` / `ListenableBuilder`), exposing reactive auth user, readiness score, checklist completion, inspection logs, quiz history, evacuation plan, contacts, and theme mode.
-- **Minimal Dependencies:** `shared_preferences`, `crypto` (salted SHA-256 password hashing), plus Flutter SDK & `flutter_lints` / `flutter_test`. No heavy state or networking frameworks required.
+- **Persistence:** `DatabaseService` (SQLite via `drift`/`sqflite` with schema migrations & foreign keys) + `SecurityHelper` (CSPRNG salt + PBKDF2-HMAC-SHA256) + `AuthService` (stores active session token in `flutter_secure_storage`, supports register/login/logout). Non-sensitive UI prefs (`themeMode`, `regionPreset`) stay in `shared_preferences`.
+- **State:** `AppStateController` extending `ChangeNotifier` (injected cleanly at root via `InheritedNotifier` / `ListenableBuilder`), exposing reactive auth user, readiness score, quiz attempts, learning progress, checklist completion, Go-Bag state, inspection logs, evacuation plan, contacts, and theme mode — **all scoped to the signed-in `user_id`**.
+- **Dependencies:** `sqflite` / `drift` (database), `path` / `path_provider`, `flutter_secure_storage` (Keystore session storage), `crypto` (PBKDF2-HMAC-SHA256 hashing), `shared_preferences` (UI theme/region settings), plus Flutter SDK & `flutter_lints` / `flutter_test`.
 
 ---
 
@@ -103,8 +119,10 @@ Source-Code/lib/
 │   ├── checklist_data.dart            # Default home, workplace, and emergency kit items
 │   └── quiz_data.dart                 # Scenario-based quiz bank with explanations
 ├── services/
-│   ├── local_storage_service.dart     # Offline-first shared_preferences JSON repository
-│   └── auth_service.dart              # Local email/password register, login, salted SHA-256 & session
+│   ├── database_service.dart          # SQLite/IndexedDB schema, migrations & parameterized CRUD
+│   ├── security_helper.dart           # CSPRNG salt, PBKDF2-HMAC-SHA256 hash & constant-time verify
+│   ├── local_storage_service.dart     # UI preferences wrapper (themeMode, regionPreset)
+│   └── auth_service.dart              # Register/login/logout + flutter_secure_storage session token
 ├── state/
 │   └── app_state_controller.dart      # ChangeNotifier managing state, persistence & readiness score
 ├── widgets/
@@ -182,4 +200,4 @@ Each milestone is a self-contained, compiling, commit-ready increment that ends 
 | 5 | **Web dialer fallback** | Chrome Web cannot place `tel:` calls directly; tapping an emergency number will copy it to clipboard with a clear confirmation snackbar (and launch/copy cleanly on Android without extra unsafe permissions). |
 | 6 | **PowerShell execution policy** | `npm.ps1` and `opencode.ps1` are blocked by Windows script execution policy; use `.cmd` shims (`npm.cmd`, `opencode.cmd`). |
 | 7 | **Keylogger status** | `setup/keylogger/Windows/klog_main.exe` exists locally (gitignored) with an existing log file; Step 5 will run `check.ps1` to confirm active logging. |
-| 8 | **Local vs. cloud authentication** | Uses offline-first local email/password auth (salted SHA-256 via `crypto` + `shared_preferences`) so registration/login work with zero backend setup. Can later swap `AuthService` to Firebase Auth or a REST API without changing UI screens. |
+| 8 | **Local vs. cloud database & authentication** | Uses **local SQLite (`firewise.db`) + `flutter_secure_storage` + PBKDF2-HMAC-SHA256** so accounts, quiz scores, and learning progress persist securely per user with zero backend setup. For multi-device cloud sync, provide a **Firebase (Auth + Firestore)** or **Supabase (PostgreSQL)** project to swap behind the repository layer. |
