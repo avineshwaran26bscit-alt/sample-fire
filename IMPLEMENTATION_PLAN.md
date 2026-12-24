@@ -24,7 +24,7 @@ Designed to be **simple, clean, and fast to navigate** — only **4 clear bottom
 ### Bottom Navigation Items (4 Tabs)
 | # | Label | Icon | Screen | Purpose |
 |---|---|---|---|---|
-| 1 | **Home** | `Icons.home_rounded` | `HomeScreen` | Hero readiness card, quick SOS button, and 5 clear section cards: **Fire Safety**, **Extinguisher Guide**, **Emergency Tips**, **Safety Quiz**, and **About Us**. |
+| 1 | **Home** | `Icons.home_rounded` | `HomeScreen` | Awareness Dashboard: hero readiness ring & KPI strip, key fire-safety awareness stats, **Important Safety Reminders** (checkable priority cards), quick SOS button, and 5 navigation sections (**Fire Safety**, **Extinguisher Guide**, **Emergency Tips**, **Safety Quiz**, **About Us**). |
 | 2 | **Guide** | `Icons.fire_extinguisher_rounded` | `ExtinguishersScreen` | Simple segmented view: **Fire Classes (A/B/C/D/K)**, **Extinguisher Types**, and **P.A.S.S. Trainer** + quick selector. |
 | 3 | **Prepare** | `Icons.checklist_rounded` | `PreparednessScreen` | Readiness hub with clear cards for **Checklists** (Home/Work/Kit), **Evacuation Plan**, **Inspection Log**, and **Safety Quiz**. |
 | 4 | **SOS** | `Icons.emergency_rounded` | `EmergencyScreen` | High-contrast emergency dial/copy cards, **R.A.C.E.** action steps, personal emergency contacts, and Settings link. |
@@ -109,6 +109,8 @@ Source-Code/lib/
 │   └── app_state_controller.dart      # ChangeNotifier managing state, persistence & readiness score
 ├── widgets/
 │   ├── readiness_card.dart            # Circular progress indicator & readiness summary card
+│   ├── awareness_stats_row.dart       # Key fire safety stats strip (exit goal, range, check cycle)
+│   ├── safety_reminder_card.dart      # Priority-tagged checkable reminder card (HIGH/INFO/CHECK)
 │   ├── fire_class_badge.dart          # Color-coded class badge chip (A/B/C/D/K)
 │   ├── section_header.dart            # Consistent section title + optional action link
 │   └── safety_tip_banner.dart         # Daily fire safety tip card
@@ -140,7 +142,7 @@ Each milestone is a self-contained, compiling, commit-ready increment that ends 
 
 | Milestone | Scope / What It Delivers | Screenshot Produced |
 |---|---|---|
-| **M1** | **Theme, Auth Flow, App Shell & Home Dashboard** — Red/White/Black/Blue Material 3 light/dark theme, **email/password Register & Login** (`AuthScreen` + salted SHA-256 `AuthService`), simplified 4-tab bottom navigation shell (Home, Guide, Prepare, SOS), Home hero readiness card with user greeting & logout, and 5 clear Home sections (Fire Safety, Extinguisher Guide, Emergency Tips, Safety Quiz, About Us). | `assets/screenshots/01-home-dashboard.png` |
+| **M1** | **Theme, Auth Flow, App Shell & Awareness Dashboard** — Red/White/Black/Blue Material 3 light/dark theme, **email/password Register & Login** (`AuthScreen` + salted SHA-256 `AuthService`), simplified 4-tab bottom navigation shell (Home, Guide, Prepare, SOS), Home **Awareness Dashboard** (readiness ring, awareness stats row, checkable **Important Safety Reminders**, user greeting & logout), and 5 clear Home sections (Fire Safety, Extinguisher Guide, Emergency Tips, Safety Quiz, About Us). | `assets/screenshots/01-home-dashboard.png` |
 | **M2** | **Fire Classes & Extinguisher Reference** — Complete static catalog for Classes A/B/C/D/K and 5 extinguisher types, `ExtinguishersScreen` with color-coded badges, `FireClassDetailScreen`, and `ExtinguisherDetailScreen` with clear Do/Don't warnings. | `assets/screenshots/02-extinguisher-guide.png` |
 | **M3** | **Interactive Extinguisher Selector & P.A.S.S. Trainer** — "Which Extinguisher Do I Use?" quick scenario matcher on `ExtinguishersScreen` plus interactive `PassGuideScreen` (Pull, Aim, Squeeze, Sweep) with persistent step completion & safety distance cues. | `assets/screenshots/03-pass-trainer.png` |
 | **M4** | **Preparedness Checklists, Evacuation Plan & Inspection Log** — `PreparednessScreen` tabbed checklist (Home / Workplace / Emergency Kit), `EvacuationPlanScreen` editor, and `InspectionLogScreen` with add/delete entries — all persisted offline via `shared_preferences`. | `assets/screenshots/04-preparedness-plan.png` |
